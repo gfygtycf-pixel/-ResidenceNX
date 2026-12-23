@@ -1,8 +1,8 @@
 package me.eldoria.regions.manager;
 
 import me.eldoria.regions.model.Region;
-import me.eldoria.regions.model.RegionBounds;
 import me.eldoria.regions.model.RegionType;
+import me.eldoria.regions.storage.RegionStorage;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -15,10 +15,37 @@ import java.util.UUID;
 public class RegionManager {
 
     private final Map<UUID, Region> regions = new LinkedHashMap<>();
+    private final RegionStorage storage;
 
-    /**
-     * Добавляет регион.
-     */
+    public RegionManager() {
+        this(null);
+    }
+
+    public RegionManager(RegionStorage storage) {
+        this.storage = storage;
+    }
+
+    // Загрузка регионов из хранилища без повторной записи.
+    public synchronized void loadFromStorage() {
+        if (storage == null) {
+            return;
+        }
+
+        regions.clear();
+
+        Collection<Region> loaded = storage.getLoadedRegions();
+
+        if (loaded == null) {
+            return;
+        }
+
+        for (Region region : new ArrayList<>(loaded)) {
+            if (region != null) {
+                regions.put(region.getId(), region);
+            }
+        }
+    }
+
     public synchronized void addRegion(Region region) {
         if (region == null) {
             throw new IllegalArgumentException("Регион не может быть null");
@@ -31,11 +58,12 @@ public class RegionManager {
         }
 
         regions.put(region.getId(), region);
+
+        if (storage != null) {
+            storage.saveRegion(region);
+        }
     }
 
-    /**
-     * Удаляет регион и все его дочерние регионы.
-     */
     public synchronized boolean removeRegion(UUID regionId) {
         if (regionId == null || !regions.containsKey(regionId)) {
             return false;
@@ -51,20 +79,18 @@ public class RegionManager {
         }
 
         regions.remove(regionId);
+
+        if (storage != null) {
+            storage.deleteRegion(regionId);
+        }
+
         return true;
     }
 
-    /**
-     * Получает регион по UUID.
-     */
     public synchronized Region getRegion(UUID id) {
         return id == null ? null : regions.get(id);
     }
 
-    /**
-     * Получает регион по названию.
-     * Поиск без учёта регистра.
-     */
     public synchronized Region getRegionByName(String name) {
         if (name == null || name.isBlank()) {
             return null;
@@ -79,23 +105,14 @@ public class RegionManager {
         return null;
     }
 
-    /**
-     * Проверяет, занято ли название.
-     */
     public synchronized boolean isNameTaken(String name) {
         return getRegionByName(name) != null;
     }
 
-    /**
-     * Возвращает все регионы.
-     */
     public synchronized Collection<Region> getAllRegions() {
         return List.copyOf(regions.values());
     }
 
-    /**
-     * Возвращает регионы конкретного владельца.
-     */
     public synchronized List<Region> getPlayerRegions(UUID owner) {
         if (owner == null) {
             return List.of();
@@ -112,9 +129,6 @@ public class RegionManager {
         return result;
     }
 
-    /**
-     * Возвращает дочерние регионы.
-     */
     public synchronized List<Region> getChildren(UUID parentId) {
         if (parentId == null) {
             return List.of();
@@ -131,11 +145,6 @@ public class RegionManager {
         return result;
     }
 
-    /**
-     * Ищет регион в указанной точке.
-     * При нескольких совпадениях выбирает регион
-     * с наибольшим приоритетом.
-     */
     public synchronized Region getAt(
             String world,
             int x,
@@ -148,21 +157,13 @@ public class RegionManager {
 
         return regions.values()
                 .stream()
-                .filter(region ->
-                        region.getBounds().getWorld().equalsIgnoreCase(world)
-                )
-                .filter(region ->
-                        region.getBounds().contains(x, y, z)
-                )
+                .filter(region -> region.getBounds()
+                        .getWorld().equalsIgnoreCase(world))
+                .filter(region -> region.getBounds().contains(x, y, z))
                 .max(Comparator.comparingInt(Region::getPriority))
                 .orElse(null);
     }
 
-    /**
-     * Проверяет возможность добавления региона.
-     *
-     * @return null, если ошибок нет, иначе текст ошибки.
-     */
     public synchronized String validateRegion(
             Region region,
             UUID ignoredRegionId
@@ -216,9 +217,6 @@ public class RegionManager {
         return null;
     }
 
-    /**
-     * Проверка подрегиона.
-     */
     private String validateSubregion(
             Region region,
             UUID ignoredRegionId
@@ -267,9 +265,6 @@ public class RegionManager {
         return null;
     }
 
-    /**
-     * Находит регион с наибольшим приоритетом в точке.
-     */
     public synchronized Region getHighestPriorityAt(
             String world,
             int x,
@@ -279,32 +274,32 @@ public class RegionManager {
         return getAt(world, x, y, z);
     }
 
-    /**
-     * Проверяет, находятся ли регионы в одном мире.
-     */
     private boolean sameWorld(Region first, Region second) {
         return first.getBounds().getWorld()
                 .equalsIgnoreCase(second.getBounds().getWorld());
     }
 
-    /**
-     * Количество всех регионов.
-     */
     public synchronized int getRegionCount() {
         return regions.size();
     }
 
-    /**
-     * Количество регионов владельца.
-     */
     public synchronized int getPlayerRegionCount(UUID owner) {
         return getPlayerRegions(owner).size();
     }
 
-    /**
-     * Полностью очищает менеджер.
-     */
     public synchronized void clear() {
+        if (storage != null) {
+            for (UUID id : new ArrayList<>(regions.keySet())) {
+                storage.deleteRegion(id);
+            }
+        }
+
         regions.clear();
+    }
+
+    public synchronized void save() {
+        if (storage != null) {
+            storage.save();
+        }
     }
 }
