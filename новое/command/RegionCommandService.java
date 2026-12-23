@@ -1,5 +1,7 @@
+
 package me.eldoria.regions.command;
 
+import cn.nukkit.Player;
 import me.eldoria.regions.Main;
 import me.eldoria.regions.model.Region;
 import me.eldoria.regions.model.RegionBounds;
@@ -14,13 +16,18 @@ public class RegionCommandService {
     private final Main plugin;
 
     public RegionCommandService(Main plugin) {
+        if (plugin == null) {
+            throw new IllegalArgumentException("Main cannot be null");
+        }
         this.plugin = plugin;
     }
 
-    public String execute(UUID playerId, String[] args) {
-        if (playerId == null) {
+    public String execute(Player player, String[] args) {
+        if (player == null) {
             return "Эту команду может использовать только игрок.";
         }
+
+        UUID playerId = player.getUniqueId();
 
         if (args == null || args.length == 0) {
             return help();
@@ -30,10 +37,10 @@ public class RegionCommandService {
 
         switch (subcommand) {
             case "pos1":
-                return setPosition(playerId, true);
+                return setPosition(player, true);
 
             case "pos2":
-                return setPosition(playerId, false);
+                return setPosition(player, false);
 
             case "selection":
             case "sel":
@@ -66,9 +73,27 @@ public class RegionCommandService {
         }
     }
 
-    private String setPosition(UUID playerId, boolean first) {
-        return "Для pos1/pos2 нужен текущий блок игрока. "
-                + "Привязка к Nukkit-MOT будет добавлена в игровом адаптере.";
+    private String setPosition(Player player, boolean first) {
+        UUID playerId = player.getUniqueId();
+
+        SelectionPoint point = new SelectionPoint(
+                player.getLevel().getName(),
+                player.getFloorX(),
+                player.getFloorY(),
+                player.getFloorZ()
+        );
+
+        if (first) {
+            plugin.getSelectionManager().setPos1(playerId, point);
+        } else {
+            plugin.getSelectionManager().setPos2(playerId, point);
+        }
+
+        return (first ? "Первая" : "Вторая")
+                + " точка установлена: "
+                + point.getX() + ", "
+                + point.getY() + ", "
+                + point.getZ();
     }
 
     private String selectionInfo(UUID playerId) {
@@ -76,28 +101,51 @@ public class RegionCommandService {
                 plugin.getSelectionManager().getSelection(playerId);
 
         if (selection == null || !selection.isComplete()) {
-            return "Выдели две точки: pos1 и pos2.";
+            return "Выдели две точки: /rg pos1 и /rg pos2.";
+        }
+
+        if (!selection.isValid()) {
+            return "Выделение некорректно.";
         }
 
         RegionBounds bounds = selection.getBounds();
 
-        return "Выделение готово. Объём: " + bounds.getVolume();
+        return "Выделение готово."
+                + "\nМир: " + bounds.getWorld()
+                + "\nОбъём: " + bounds.getVolume();
     }
 
     private String createRegion(UUID playerId, String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return "Укажи название региона.";
+        }
+
+        if (plugin.getRegionManager().getRegionByName(name) != null) {
+            return "Регион с таким названием уже существует.";
+        }
+
         RegionSelection selection =
                 plugin.getSelectionManager().getSelection(playerId);
 
         if (selection == null || !selection.isValid()) {
-            return "Сначала сделай корректное выделение двумя точками.";
+            return "Сначала выдели две корректные точки.";
         }
 
         RegionBounds bounds = selection.getBounds();
 
+        int currentCount = 0;
+
+        for (Region region :
+                plugin.getRegionManager().getOwnerRegions(playerId)) {
+            if (region.getType() == RegionType.MAIN) {
+                currentCount++;
+            }
+        }
+
         if (!plugin.getLimitManager().canCreateMainRegion(
                 "default",
                 playerId,
-                plugin.getRegionManager()
+                currentCount
         )) {
             return "Ты достиг лимита основных регионов.";
         }
@@ -126,17 +174,20 @@ public class RegionCommandService {
 
         plugin.getRegionManager().addRegion(region);
 
-        return "Регион " + name + " создан.";
+        plugin.getSelectionManager().clearSelection(playerId);
+
+        return "Регион " + name + " успешно создан.";
     }
 
     private String deleteRegion(UUID playerId, String name) {
-        Region region = plugin.getRegionManager().getRegionByName(name);
+        Region region =
+                plugin.getRegionManager().getRegionByName(name);
 
         if (region == null) {
             return "Регион не найден.";
         }
 
-        if (!region.getOwner().equals(playerId)) {
+        if (!playerId.equals(region.getOwner())) {
             return "Ты не владелец этого региона.";
         }
 
@@ -146,7 +197,8 @@ public class RegionCommandService {
     }
 
     private String regionInfo(String name) {
-        Region region = plugin.getRegionManager().getRegionByName(name);
+        Region region =
+                plugin.getRegionManager().getRegionByName(name);
 
         if (region == null) {
             return "Регион не найден.";
@@ -155,6 +207,7 @@ public class RegionCommandService {
         return "Регион: " + region.getName()
                 + "\nВладелец: " + region.getOwner()
                 + "\nТип: " + region.getType()
+                + "\nМир: " + region.getBounds().getWorld()
                 + "\nОбъём: " + region.getBounds().getVolume();
     }
 
