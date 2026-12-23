@@ -1,3 +1,4 @@
+
 package me.eldoria.regions.model;
 
 import java.util.Collections;
@@ -10,7 +11,7 @@ public class Region {
 
     private final UUID id;
     private final String name;
-    private final UUID owner;
+    private UUID owner;
     private final RegionType type;
     private final RegionBounds bounds;
 
@@ -55,7 +56,7 @@ public class Region {
         }
 
         this.id = id;
-        this.name = name;
+        this.name = name.trim();
         this.owner = owner;
         this.type = type;
         this.bounds = bounds;
@@ -72,6 +73,17 @@ public class Region {
 
     public UUID getOwner() {
         return owner;
+    }
+
+    public void setOwner(UUID owner) {
+        if (owner == null) {
+            throw new IllegalArgumentException(
+                    "Владелец не может быть null"
+            );
+        }
+
+        this.owner = owner;
+        members.remove(owner);
     }
 
     public RegionType getType() {
