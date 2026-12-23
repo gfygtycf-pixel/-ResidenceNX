@@ -1,0 +1,75 @@
+# ==========================================
+# EldoriaRegions — Основная конфигурация
+# ==========================================
+
+settings:
+  # Основной режим выделения: HAND или AXE
+  selection-mode: HAND
+
+  # Разрешить резервные команды /rg pos1 и /rg pos2
+  allow-position-commands: true
+
+  # Автоматически очищать выделение после создания региона
+  clear-selection-after-create: true
+
+  # Минимальное и максимальное название региона
+  min-region-name-length: 3
+  max-region-name-length: 32
+
+  # Разрешить русские названия
+  allow-russian-names: true
+
+  # Регистр названий не учитывается
+  case-insensitive-names: true
+
+regions:
+  # Разрешить пересечение главных регионов
+  allow-main-overlap: false
+
+  # Разрешить подрегионы
+  allow-subregions: true
+
+  # Максимальная глубина вложенности
+  max-hierarchy-depth: 2
+
+  # Приоритет главного региона
+  default-main-priority: 0
+
+  # Приоритет подрегиона
+  default-subregion-priority: 10
+
+protection:
+  # Защита от строительства
+  build: true
+
+  # Защита контейнеров
+  containers: true
+
+  # Защита взаимодействия
+  interact: true
+
+  # Защита от взрывов
+  explosions: true
+
+  # Защита от распространения огня
+  fire: true
+
+  # Защита от потоков жидкостей
+  liquid-flow: true
+
+admin:
+  # Административная панель доступна только OP
+  op-only: true
+
+  # Проверять OP при каждом действии
+  recheck-op-on-action: true
+
+storage:
+  # Формат хранения регионов
+  regions-file: regions.properties
+
+  # Формат хранения лимитов
+  limits-file: group-limits.properties
+
+  # Сохранять данные при выключении
+  save-on-disable: true
