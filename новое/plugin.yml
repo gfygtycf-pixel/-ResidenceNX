@@ -1,0 +1,23 @@
+name: EldoriaRegions
+main: me.eldoria.regions.Main
+version: "1.0.0"
+api: ["1.0.0"]
+load: POSTWORLD
+author: Eldoria
+description: Region protection and management system for Eldoria
+
+commands:
+  rg:
+    description: Управление регионами
+    usage: "/rg help"
+    aliases:
+      - region
+      - regions
+    permission: eldoria.regions.use
+
+permissions:
+  eldoria.regions.use:
+    default: true
+
+  eldoria.regions.admin:
+    default: op
