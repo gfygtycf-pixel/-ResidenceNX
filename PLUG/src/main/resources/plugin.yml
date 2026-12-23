@@ -1,0 +1,6 @@
+name: EldoriaRegions
+main: me.eldoria.regions.Main
+version: "1.0.0"
+api: ["1.0.0"]
+author: Eldoria
+description: Region protection system for Eldoria
